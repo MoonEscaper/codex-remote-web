@@ -1084,3 +1084,4 @@ a.turn-change-file:is(:hover,:focus-visible) .turn-change-path { text-decoration
 
 /* Read by the bootstrap to detect an incomplete workspace stylesheet. */
 :root { --workspace-styles-ready:1; }
+#renameInput { box-sizing:border-box; width:100%; margin:14px 0 18px; padding:10px; border:1px solid var(--app-border-default); border-radius:8px; font-size:16px; background:transparent; color:inherit; }

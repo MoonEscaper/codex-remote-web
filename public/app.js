@@ -438,6 +438,54 @@ function removeWorkspaceProject(cwd){
 function useProjectless(){setProjectless();$('#folderDialog').close();startNewTask()}
 function titleOf(t){return (t.name||t.preview||'Untitled task').replace(/\s+/g,' ').trim().slice(0,110)}
 function shortPath(path=''){const home=state.config.home;return home&&path.startsWith(home)?'~'+path.slice(home.length):path}
+function removeThreadSummary(id) {
+    recentThreadSummaries=recentThreadSummaries.filter(item=>item.id!==id);
+    for(const page of projectThreadPages.values())page.data=page.data.filter(item=>item.id!==id);
+    state.threads=state.threads.filter(item=>item.id!==id);
+}
+function requestName(title, current) {
+  const dialog = $('#renameDialog'), input = $('#renameInput');
+  if (dialog.open) return null;
+  $('#renameTitle').textContent = title;
+  dialog.returnValue = '';
+  input.value = current;
+  input.oninput = () => { dialog.querySelector('[value=save]').disabled = !input.value.trim(); };
+  input.oninput();
+  $('#renameCancel').onclick = () => dialog.close();
+  const result = new Promise(resolve => dialog.addEventListener('close', () => {
+    resolve(dialog.returnValue === 'save' ? input.value.trim() : null);
+  }, {once:true}));
+  dialog.showModal();
+  input.select();
+  return result;
+}
+async function renameThread(thread) {
+  const name = await requestName(t('Rename'), thread.name || titleOf(thread));
+  if (!name || name === thread.name) return;
+  try {
+    await rpc('thread/name/set', {threadId: thread.id, name});
+    for (const list of [recentThreadSummaries, state.threads, [state.active], ...Array.from(projectThreadPages.values(), page => page.data)]) {
+      for (const item of list) if (item?.id === thread.id) item.name = name;
+    }
+    conversationCacheGeneration++;
+    conversationCache.clear();
+    conversationReads.clear();
+    if (state.active?.id === thread.id) renderHeader();
+    renderThreads();
+  } catch { toast(t('Could not rename chat')); }
+}
+async function archiveThread(thread) {
+  try {
+    await rpc('thread/archive', {threadId: thread.id});
+    conversationCacheGeneration++;
+    conversationCache.clear();
+    conversationReads.clear();
+    removeThreadSummary(thread.id);
+    if (state.active?.id === thread.id) startNewTask();
+    renderThreads();
+    toast(t('Chat archived'));
+  } catch { toast(t('Could not archive chat')); }
+}
 async function deleteThread(thread){
   if(!thread?.id)return;
   const dialog=$('#threadDeleteDialog');
@@ -452,16 +500,14 @@ async function deleteThread(thread){
     await rpc('thread/delete',{threadId:thread.id});
     conversationCacheGeneration++;conversationCache.clear();conversationReads.clear(); // The server also deletes descendant chats.
     const wasActive=state.active?.id===thread.id;
-    recentThreadSummaries=recentThreadSummaries.filter(item=>item.id!==thread.id);
-    for(const page of projectThreadPages.values())page.data=page.data.filter(item=>item.id!==thread.id);
-    state.threads=state.threads.filter(item=>item.id!==thread.id);
+    removeThreadSummary(thread.id);
     await refreshThreadList();
     if(wasActive)startNewTask();else renderThreads();
     composerDrafts.remove(threadDraftKey(thread.id));
     toast(t('Thread deleted'));
   }catch(error){console.error('Could not delete thread',error);toast(t('Could not delete thread'))}
 }
-const workspaceNavigation = createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen: id => { if(mobileSidebarEnabled())setSidebarOpen(false);openThread(id) }, onDelete: deleteThread, menu: workspaceMenu, onAddProject: openFolderPicker, onSelectProject: cwd => { setWorkspace(cwd); startNewTask(); if(mobileSidebarEnabled())setSidebarOpen(false) }, onExpandProject: cwd => loadProjectThreads(cwd,{reportError:true}), onMoreProjectChats: cwd => loadProjectThreads(cwd,{more:true,reportError:true}), onRemoveProject:removeWorkspaceProject, onPinsChange: warmPinnedConversations });
+const workspaceNavigation = createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen: id => { if(mobileSidebarEnabled())setSidebarOpen(false);openThread(id) }, toast, requestName, onRename: renameThread, onArchive: archiveThread, onDelete: deleteThread, menu: workspaceMenu, onAddProject: openFolderPicker, onSelectProject: cwd => { setWorkspace(cwd); startNewTask(); if(mobileSidebarEnabled())setSidebarOpen(false) }, onExpandProject: cwd => loadProjectThreads(cwd,{reportError:true}), onMoreProjectChats: cwd => loadProjectThreads(cwd,{more:true,reportError:true}), onRemoveProject:removeWorkspaceProject, onPinsChange: warmPinnedConversations });
 const workspaceChrome = createWorkspaceChrome({ rpc, $, state, t, codexIcon, menu: workspaceMenu, returnToWorkspace, openSettings, openReview: () => openReviewPanel(), openBrowser: () => openUtilityPanel('browser'), openFolderPicker, startNewTask, setWorkspace: path => path === '~' ? setProjectless() : setWorkspace(path), openThread, searchChats: () => { setSidebarOpen(true); setSidebarSearchOpen(true) }, openImageViewer });
 
 async function forkRequest(payload){const response=await fetch('/api/conversation/fork',{method:'POST',headers:{'content-type':'application/json','x-workspace-request':'1'},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(t(result.error));return result;}
