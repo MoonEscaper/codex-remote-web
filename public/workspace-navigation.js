@@ -56,6 +56,7 @@ export function createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, on
     options.className = 'project-group-options thread-options';
     options.setAttribute('aria-label', t('Chat options'));
     options.setAttribute('aria-haspopup', 'menu');
+    options.setAttribute('aria-expanded', 'false');
     options.innerHTML = codexIcon('ellipsis');
     options.onclick = () => menu.open(options, [
       { label: 'Copy thread ID', action: async () => {

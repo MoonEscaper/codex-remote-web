@@ -10,7 +10,7 @@ const fixture = mkdtempSync('/tmp/codex-workspace-ui-');
 const codexHome=join(fixture,'.codex');mkdirSync(codexHome);
 const port = await new Promise((resolvePort, reject) => { const probe = createServer(); probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { const port = probe.address().port; probe.close(() => resolvePort(port)); }); });
 const base = `http://127.0.0.1:${port}`;
-const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_FIXTURE_SIDEBAR: '1', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: fixture, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: join(fixture, 'demo-project'), CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
+const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_APP_SERVER_MODE: 'isolated', CODEX_WEBUI_FIXTURE_SIDEBAR: '1', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: fixture, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: join(fixture, 'demo-project'), CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
 let browser;
 const errors = [];
 try {
@@ -46,8 +46,11 @@ try {
   const options = page.locator('[data-section=recents] [data-id=thread-B] .thread-options');
   await context.grantPermissions(['clipboard-read','clipboard-write']);
   assert.equal(await page.locator('[data-section=recents] [data-id=thread-B] .thread-open').textContent(), '侧栏验收');
+  assert.equal(await options.getAttribute('aria-expanded'), 'false');
   await options.tap();
+  assert.equal(await options.getAttribute('aria-expanded'), 'true');
   await action('Copy thread ID');
+  assert.equal(await options.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'thread-B');
   for (const name of ['Pin chat','Unpin chat']) {
     await options.click();
@@ -61,6 +64,10 @@ try {
   await options.click();
   await action('Archive');
   await options.waitFor({state:'detached'});
+  await page.reload({ waitUntil: 'networkidle' });
+  await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.threads.length === 2);
+  assert.equal(await options.count(), 0);
+  assert.equal(await project.locator('.project-label').textContent(), 'Example');
   assert.deepEqual(errors, []);
 } finally {
   await browser?.close(); server.kill('SIGTERM'); await server.exited; rmSync(fixture, { recursive: true, force: true });
