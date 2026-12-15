@@ -769,6 +769,7 @@ a.turn-change-file:is(:hover,:focus-visible) .turn-change-path { text-decoration
 .panel-resize-handle:hover::after, .panel-resize-handle:focus-visible::after { background:var(--app-link); }
 .panel-resize-handle[hidden] { display:none; }
 .panel-resizing, .panel-resizing * { cursor:col-resize!important; user-select:none!important; }
+.panel-resizing .app-shell, .panel-resizing .topbar { transition:none!important; }
 .panel-resizing .sidebar { transition:none; }
 .panel-resizing iframe { pointer-events:none; }
 .remote-workspace.side-panel-maximized .side-panel { grid-column:2/4; width:auto; }
