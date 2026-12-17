@@ -506,6 +506,7 @@ async function archiveProject(cwd) {
     toast(t('Project chats archived'));
   } catch (error) {
     console.error('Could not archive project chats', error);
+    renderThreads();
     toast(t('Could not archive project chats. Some chats may already be archived.'));
   }
 }
