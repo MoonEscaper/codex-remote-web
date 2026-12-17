@@ -38,9 +38,31 @@ try {
   await expectModel(observer, 'gpt-test-fixture', 'medium');
   assert.equal((await fixture.executions()).at(-1).params.model, 'gpt-test-fixture');
 
+  await openThread(observer, 'resume-target');
+  await expectModel(observer, 'gpt-test-fixture', 'medium');
+  await observer.locator('#prompt').fill('Use the model returned by resume.');
+  await observer.locator('#sendButton').click();
+  for (let attempt = 0; attempt < 100; attempt++) {
+    if ((await fixture.executions()).at(-1)?.params.threadId === 'resume-target') break;
+    await Bun.sleep(50);
+  }
+  assert.equal((await fixture.executions()).at(-1)?.params.threadId, 'resume-target');
+  assert.equal((await fixture.executions()).at(-1).params.effort, 'low');
+
+  await openThread(observer, 'thread-B');
+  await expectModel(observer, 'gpt-test-fixture', 'high');
+  await observer.locator('#modelButton').click();
+  await observer.locator('#effortSlider').evaluate(slider => {
+    slider.value = slider.max;
+    slider.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await observer.evaluate(() => globalThis.__codexWebuiDebug.syncThreadModel({ id: 'thread-B', model: 'gpt-test-fixture' }));
+  await expectModel(observer, 'gpt-test-fixture', 'high');
+  await observer.locator('#modelButton').click();
+
   await observer.evaluate(() => globalThis.__codexWebuiDebug.startNewTask());
   await expectModel(observer, 'gpt-test-fixture', 'medium');
-  console.log('PASS: thread model and effort on open, cross-client refresh, and explicit model selection');
+  console.log('PASS: resume request model, missing effort metadata, thread open, and cross-client sync');
 } finally {
   await browser?.close();
   await fixture.close();
