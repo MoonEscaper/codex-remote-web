@@ -10,6 +10,7 @@ const projectHistory = ['older-project-chat', 'oldest-project-chat'];
 let questionEmitted = false;
 let configVersion = 1;
 const archivedIds = new Set(['archived-one', 'archived-two']);
+let archiveFailureUsed = false;
 const restoredIds = new Set();
 const resources=process.env.CODEX_WEBUI_FIXTURE_RESOURCES==='true',disabledSkills=new Set(),createdThreads=new Map(),pluginState={installed:true,enabled:true};let sequence=0;
 const conversationTools=process.env.CODEX_WEBUI_FIXTURE_CONVERSATION_TOOLS==='true',goals=new Map(),histories=new Map(),sideRequests=new Map();
@@ -98,6 +99,11 @@ for await (const line of createInterface({ input: process.stdin })) {
     }
     if (!archived) ids = ids.filter(id => !archivedIds.has(id));
     result.data = ids.map(id => ({ ...thread(id), ...(id === 'archived-two' ? { source: { subAgent: { parentThreadId: 'thread-A' } }, cwd: cwd + '/demo-project' } : { source: projectHistory.includes(id) ? 'appServer' : 'cli' }) })).filter(item => !filter || item.cwd === filter);
+  }
+  else if (message.method === 'thread/archive' && process.env.CODEX_WEBUI_FIXTURE_ARCHIVE_FAIL_ID === message.params.threadId && !archiveFailureUsed) {
+    archiveFailureUsed = true;
+    send({ id: message.id, error: { code: -1, message: 'Fixture archive failed' } });
+    continue;
   }
   else if (message.method === 'thread/archive') archivedIds.add(message.params.threadId);
   else if (message.method === 'thread/name/set') namesById.set(message.params.threadId, message.params.name);

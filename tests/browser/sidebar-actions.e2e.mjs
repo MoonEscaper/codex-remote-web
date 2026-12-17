@@ -11,7 +11,7 @@ const codexHome=join(fixture,'.codex');mkdirSync(codexHome);
 const port = await new Promise((resolvePort, reject) => { const probe = createServer(); probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { const port = probe.address().port; probe.close(() => resolvePort(port)); }); });
 const base = `http://127.0.0.1:${port}`;
 const projectCwd = join(fixture, 'demo-project');
-const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_APP_SERVER_MODE: 'isolated', CODEX_WEBUI_FIXTURE_SIDEBAR: '1', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: projectCwd, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: projectCwd, CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
+const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_APP_SERVER_MODE: 'isolated', CODEX_WEBUI_FIXTURE_SIDEBAR: '1', CODEX_WEBUI_FIXTURE_ARCHIVE_FAIL_ID: 'oldest-project-chat', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: projectCwd, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: projectCwd, CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
 let browser;
 const errors = [];
 try {
@@ -53,6 +53,11 @@ try {
   await page.evaluate(() => { window.confirm = () => true; });
   await project.locator('.project-group-options').click();
   await action('Archive project chats');
+  await page.locator('#toast').getByText('Could not archive project chats. Some chats may already be archived.').waitFor();
+  await page.waitForFunction(() => !globalThis.__codexWebuiDebug.state.threads.some(thread => thread.id === 'older-project-chat'));
+  await project.locator('.project-group-options').click();
+  await action('Archive project chats');
+  await page.locator('#toast').getByText('Project chats archived').waitFor();
   await page.waitForFunction(() => ['older-project-chat', 'oldest-project-chat'].every(id => !globalThis.__codexWebuiDebug.state.threads.some(thread => thread.id === id)));
   await page.evaluate(() => globalThis.__codexWebuiDebug.openSettings('data-controls'));
   await page.locator('#settingsArchiveList').getByText('older-project-chat').waitFor();
