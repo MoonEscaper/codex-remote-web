@@ -10,7 +10,8 @@ const fixture = mkdtempSync('/tmp/codex-workspace-ui-');
 const codexHome=join(fixture,'.codex');mkdirSync(codexHome);
 const port = await new Promise((resolvePort, reject) => { const probe = createServer(); probe.once('error', reject); probe.listen(0, '127.0.0.1', () => { const port = probe.address().port; probe.close(() => resolvePort(port)); }); });
 const base = `http://127.0.0.1:${port}`;
-const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_APP_SERVER_MODE: 'isolated', CODEX_WEBUI_FIXTURE_SIDEBAR: '1', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: fixture, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: join(fixture, 'demo-project'), CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
+const projectCwd = join(fixture, 'demo-project');
+const server = Bun.spawn(['bun', 'run', 'src/server/index.ts'], { cwd: root, env: { ...process.env,  CODEX_WEBUI_APP_SERVER_MODE: 'isolated', CODEX_WEBUI_FIXTURE_SIDEBAR: '1', HOST: '127.0.0.1', PORT: String(port), HOME:fixture, CODEX_HOME: codexHome, CODEX_WEBUI_CWD: projectCwd, CODEX_WEBUI_REVIEW_ROOT: fixture, CODEX_WEBUI_FIXTURE_PROJECT_HISTORY: projectCwd, CODEX_WEBUI_ENABLE_TERMINAL: 'false', CODEX_WEBUI_ENABLE_REVIEW_WRITE: 'false', PATH: `${join(root, 'tests/fixtures')}${delimiter}${process.env.PATH}` }, stdout: 'ignore', stderr: 'inherit' });
 let browser;
 const errors = [];
 try {
@@ -49,6 +50,18 @@ try {
   await input.press('Enter');
   await page.locator('.project-label').filter({hasText:'Example'}).first().waitFor();
   assert.equal(await project.locator('.project-label').textContent(), 'Example');
+  await page.evaluate(() => { window.confirm = () => true; });
+  await project.locator('.project-group-options').click();
+  await action('Archive project chats');
+  await page.waitForFunction(() => ['older-project-chat', 'oldest-project-chat'].every(id => !globalThis.__codexWebuiDebug.state.threads.some(thread => thread.id === id)));
+  await page.evaluate(() => globalThis.__codexWebuiDebug.openSettings('data-controls'));
+  await page.locator('#settingsArchiveList').getByText('older-project-chat').waitFor();
+  await page.locator('#settingsArchiveList').getByText('oldest-project-chat').waitFor();
+  const oldestArchive = page.locator('#settingsArchiveList .settings-row').filter({ has: page.getByText('oldest-project-chat', { exact: true }) });
+  await oldestArchive.getByRole('button', { name: 'Unarchive' }).click();
+  await page.locator('#settingsArchiveStatus').getByText('Chat restored').waitFor();
+  await page.locator('#settingsArchiveList').getByText('oldest-project-chat').waitFor({ state: 'detached' });
+  await page.evaluate(() => globalThis.__codexWebuiDebug.closeSettings());
   await project.locator('.project-group-options').click();
   await action('New chat in project');
   await page.waitForFunction(path => globalThis.__codexWebuiDebug.state.workspaceContext?.cwd === path, cwd);

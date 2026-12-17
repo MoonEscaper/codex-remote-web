@@ -1,7 +1,7 @@
 // Browser-owned projects, pins and sidebar organization. Native thread data stays authoritative.
 export const absoluteProjectPath = path => typeof path === 'string' && /^(?:\/|[a-z]:[\\/]|\\\\)/i.test(path);
 
-export function createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen, requestName, onRename, onArchive, toast, onDelete, onAddProject, onSelectProject, onExpandProject, onMoreProjectChats, onRemoveProject, onPinsChange, menu }) {
+export function createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen, requestName, onRename, onArchive, onArchiveProject, toast, onDelete, onAddProject, onSelectProject, onExpandProject, onMoreProjectChats, onRemoveProject, onPinsChange, menu }) {
   const read = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
   const aliasesKey = 'codex-remote-web-project-aliases';
   const aliases = new Map(Object.entries(read(aliasesKey, {})));
@@ -98,6 +98,7 @@ export function createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, on
         render(snapshot);
       }},
       { label: 'New chat in project', icon: 'plus', action: () => onSelectProject(cwd) },
+      { label: 'Archive project chats', action: () => onArchiveProject(cwd) },
       { label: 'Remove project', icon: 'x', action: () => onRemoveProject(cwd) }]); };
     summary.append(status, options); project.append(summary);
     if (!items.length) {

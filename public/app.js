@@ -475,15 +475,39 @@ async function renameThread(thread) {
 }
 async function archiveThread(thread) {
   try {
-    await rpc('thread/archive', {threadId: thread.id});
-    conversationCache.remove(thread.id);
-    conversationReads.delete(thread.id);
-    workspaceNavigation.unpin(thread.id);
-    removeThreadSummary(thread.id);
-    if (state.active?.id === thread.id) startNewTask();
+    await archiveThreadRecord(thread);
     renderThreads();
     toast(t('Chat archived'));
   } catch { toast(t('Could not archive chat')); }
+}
+async function archiveThreadRecord(thread) {
+  await rpc('thread/archive', {threadId: thread.id});
+  conversationCache.remove(thread.id);
+  conversationReads.delete(thread.id);
+  workspaceNavigation.unpin(thread.id);
+  removeThreadSummary(thread.id);
+  if (state.active?.id === thread.id) startNewTask();
+}
+async function archiveProject(cwd) {
+  if (!window.confirm(t('Archive all chats in this project? They can be restored from Archived chats.'))) return;
+  const threads = new Map();
+  let cursor;
+  const seenCursors = new Set();
+  try {
+    do {
+      const page = await rpc('thread/list', { ...threadListOptions, cwd, limit: 100, ...(cursor ? { cursor } : {}) }, { timeoutMs: 30_000 });
+      for (const thread of page.data || []) if (thread.cwd === cwd && !thread.projectless) threads.set(thread.id, thread);
+      cursor = page.nextCursor;
+      if (!cursor || seenCursors.has(cursor)) break;
+      seenCursors.add(cursor);
+    } while (true);
+    for (const thread of threads.values()) await archiveThreadRecord(thread);
+    renderThreads();
+    toast(t('Project chats archived'));
+  } catch (error) {
+    console.error('Could not archive project chats', error);
+    toast(t('Could not archive project chats. Some chats may already be archived.'));
+  }
 }
 async function deleteThread(thread){
   if(!thread?.id)return;
@@ -506,7 +530,7 @@ async function deleteThread(thread){
     toast(t('Thread deleted'));
   }catch(error){console.error('Could not delete thread',error);toast(t('Could not delete thread'))}
 }
-const workspaceNavigation = createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen: id => { if(mobileSidebarEnabled())setSidebarOpen(false);openThread(id) }, toast, requestName, onRename: renameThread, onArchive: archiveThread, onDelete: deleteThread, menu: workspaceMenu, onAddProject: openFolderPicker, onSelectProject: cwd => { setWorkspace(cwd); startNewTask(); if(mobileSidebarEnabled())setSidebarOpen(false) }, onExpandProject: cwd => loadProjectThreads(cwd,{reportError:true}), onMoreProjectChats: cwd => loadProjectThreads(cwd,{more:true,reportError:true}), onRemoveProject:removeWorkspaceProject, onPinsChange: warmPinnedConversations });
+const workspaceNavigation = createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, onOpen: id => { if(mobileSidebarEnabled())setSidebarOpen(false);openThread(id) }, toast, requestName, onRename: renameThread, onArchive: archiveThread, onArchiveProject: archiveProject, onDelete: deleteThread, menu: workspaceMenu, onAddProject: openFolderPicker, onSelectProject: cwd => { setWorkspace(cwd); startNewTask(); if(mobileSidebarEnabled())setSidebarOpen(false) }, onExpandProject: cwd => loadProjectThreads(cwd,{reportError:true}), onMoreProjectChats: cwd => loadProjectThreads(cwd,{more:true,reportError:true}), onRemoveProject:removeWorkspaceProject, onPinsChange: warmPinnedConversations });
 const workspaceChrome = createWorkspaceChrome({ rpc, $, state, t, codexIcon, menu: workspaceMenu, returnToWorkspace, openSettings, openReview: () => openReviewPanel(), openBrowser: () => openUtilityPanel('browser'), openFolderPicker, startNewTask, setWorkspace: path => path === '~' ? setProjectless() : setWorkspace(path), openThread, searchChats: () => { setSidebarOpen(true); setSidebarSearchOpen(true) }, openImageViewer });
 
 async function forkRequest(payload){const response=await fetch('/api/conversation/fork',{method:'POST',headers:{'content-type':'application/json','x-workspace-request':'1'},body:JSON.stringify(payload)});const result=await response.json();if(!response.ok)throw new Error(t(result.error));return result;}
