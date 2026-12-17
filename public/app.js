@@ -467,9 +467,8 @@ async function renameThread(thread) {
     for (const list of [recentThreadSummaries, state.threads, [state.active], ...Array.from(projectThreadPages.values(), page => page.data)]) {
       for (const item of list) if (item?.id === thread.id) item.name = name;
     }
-    conversationCacheGeneration++;
-    conversationCache.clear();
-    conversationReads.clear();
+    conversationReads.delete(thread.id);
+    conversationCache.updateSummary(thread.id, { name });
     if (state.active?.id === thread.id) renderHeader();
     renderThreads();
   } catch { toast(t('Could not rename chat')); }
@@ -477,9 +476,9 @@ async function renameThread(thread) {
 async function archiveThread(thread) {
   try {
     await rpc('thread/archive', {threadId: thread.id});
-    conversationCacheGeneration++;
-    conversationCache.clear();
-    conversationReads.clear();
+    conversationCache.remove(thread.id);
+    conversationReads.delete(thread.id);
+    workspaceNavigation.unpin(thread.id);
     removeThreadSummary(thread.id);
     if (state.active?.id === thread.id) startNewTask();
     renderThreads();
@@ -1299,7 +1298,7 @@ document.addEventListener('click', event => {
   }
 });
 document.addEventListener('click',e=>{const path=e.composedPath();if(!path.includes($('#modelPicker')))closeModelMenu();if(!path.includes($('#permissionPicker')))closePermissionMenu();if(!path.includes($('#accountMenu'))&&!path.includes($('#accountButton')))toggleAccountMenu(false);if(!path.includes($('#sidebarSearchPanel'))&&!path.includes($('#sidebarSearchButton')))setSidebarSearchOpen(false);if(!path.includes($('#sidebarHelpMenu'))&&!path.includes($('#sidebarHelpButton')))setSidebarHelpOpen(false)});document.addEventListener('visibilitychange',()=>{if(document.visibilityState!=='visible')return;scheduleThreadListRefresh(0);scheduleActiveThreadSync(0)});addEventListener('keydown',e=>{if(e.target instanceof Element&&(e.target.closest('.terminal-host')||(e.key!=='Escape'&&e.target.closest('.cm-editor'))))return;if(e.key==='Escape'){if($('#imageViewer').open){e.preventDefault();closeImageViewer();return}if($('#folderDialog').open||$('#fullAccessDialog').open||document.querySelector('.composer-goal-dialog[open], #sideFullAccessDialog[open], .side-file-dialog[open]'))return;if(e.defaultPrevented)return;if(!$('#sidebarSearchPanel').hidden){e.preventDefault();setSidebarSearchOpen(false);return}if(!$('#sidebarHelpMenu').hidden){e.preventDefault();setSidebarHelpOpen(false);return}if(!$('#accountMenu').hidden){e.preventDefault();toggleAccountMenu(false);$('#accountButton').focus();return}if($('#settingsDialog').open){e.preventDefault();closeSettings();return}if(panelSizing.isMaximized()){e.preventDefault();panelSizing.setMaximized(false);return}closeModelMenu();closePermissionMenu();toggleAccountMenu(false);if(mobileSidebarEnabled()&&$('#sidebar').classList.contains('mobile-open'))setSidebarOpen(false);else if(document.body.classList.contains('side-panel-open'))setSidePanelOpen(false);else if(document.body.classList.contains('summary-panel-open'))setSummaryPanelOpen(false)}if((e.metaKey||e.ctrlKey)&&e.key===','){e.preventDefault();openSettings();return}if($('#settingsDialog').open||$('#workspaceFeatureDialog').open)return;if((e.metaKey||e.ctrlKey)&&e.key==='k'){e.preventDefault();startNewTask()}if((e.metaKey||e.ctrlKey)&&e.key==='b'){e.preventDefault();$('#toggleSidebar').click()}if((e.metaKey||e.ctrlKey)&&e.key==='j'){e.preventDefault();$('#toggleBottomPanel').click()}});addEventListener('resize',()=>{syncOverlayPanelMode();syncSidebarLayout();for(const terminalState of Object.values(terminalStates))requestAnimationFrame(()=>fitTerminal(terminalState))});
-globalThis.__codexWebuiDebug={notify:onNotification,request:onServerRequest,state,browserState,navigateBrowser,renderChanges,renderAccount,renderHeader,refreshComposerPlaceholder,setProjectless,openImageViewer,openThread,loadInitial,startNewTask,setSidebarOpen,openSettings,closeSettings,settingsRoutePage,selectedPermission,permissionThreadPolicy,permissionTurnPolicy,setPermissionMode,setPermissionProfiles,setPermissionVisibility,renderPermissionMenu,filterAppModels,renderModels,syncTurnSnapshot,recordTurnReview,scrollOpenedThreadToBottom};
+globalThis.__codexWebuiDebug={notify:onNotification,request:onServerRequest,state,browserState,navigateBrowser,renderChanges,renderAccount,renderHeader,refreshComposerPlaceholder,setProjectless,openImageViewer,openThread,loadInitial,startNewTask,setSidebarOpen,openSettings,closeSettings,settingsRoutePage,selectedPermission,permissionThreadPolicy,permissionTurnPolicy,setPermissionMode,setPermissionProfiles,setPermissionVisibility,renderPermissionMenu,filterAppModels,renderModels,applyThreadSummaries,syncTurnSnapshot,recordTurnReview,scrollOpenedThreadToBottom};
 function syncRuntimeCapabilities(){for(const button of document.querySelectorAll('[data-bottom-panel-action=terminal],[data-side-panel-action=terminal]')){button.disabled=!state.config.capabilities?.terminal;if(button.disabled)button.title=t('Terminal is disabled by the server')}syncReviewControls(state.activeReview)}
 async function boot(){const savedProject=localStorage.getItem('codex-webui-project');syncSidebarLayout();syncPermissionControl();try{state.config=await fetch('/api/config').then(r=>r.json());syncRuntimeCapabilities()}catch{}if(state.config.projectless||savedProject==='~')setProjectless();else setWorkspace(savedProject||state.config.defaultCwd||'.');refreshComposerPlaceholder();const initialSettingsPage=settingsRoutePage();if(initialSettingsPage)showSettings(initialSettingsPage,{updateRoute:false});connect()}
 boot();

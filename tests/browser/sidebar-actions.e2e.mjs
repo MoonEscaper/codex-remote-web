@@ -19,12 +19,21 @@ try {
   for(let i=0;i<100;i++){if(await fetch(base).catch(()=>null))break;await Bun.sleep(50)}
   browser = await chromium.launch(launchOptions());
   const context = await browser.newContext({ hasTouch: true, viewport: { width: 1440, height: 1000 }, colorScheme: 'dark' });
-  await context.addInitScript(() => { if (window === window.top && !localStorage.getItem('codex-webui-locale')) localStorage.setItem('codex-webui-locale', 'en'); });
+  await context.addInitScript(() => {
+    if (window !== window.top) return;
+    if (!localStorage.getItem('codex-webui-locale')) localStorage.setItem('codex-webui-locale', 'en');
+    localStorage.setItem('codex-remote-web-pins', JSON.stringify(['old-pin']));
+  });
   const page = await context.newPage(); page.setDefaultTimeout(8000);
   page.on('pageerror', error => errors.push(error.message));
   page.on('response', response => { if (response.url().startsWith(base) && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`); });
   await page.goto(base, { waitUntil: 'networkidle' });
-  await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.threads.length === 3);
+  await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.threads.length >= 3);
+  await page.locator('[data-section=pinned] [data-id="old-pin"]').waitFor();
+  const refreshRecentWithoutOldPin = () => page.evaluate(() => {
+    const recent = globalThis.__codexWebuiDebug.state.threads.filter(thread => thread.id !== 'old-pin');
+    globalThis.__codexWebuiDebug.applyThreadSummaries(recent);
+  });
   const action = name => page.getByRole('menuitem', {name, exact:true}).click();
   const project = page.locator('.workspace-project > summary').first();
   const cwd = await project.getAttribute('title');
@@ -52,21 +61,25 @@ try {
   await action('Copy thread ID');
   assert.equal(await options.getAttribute('aria-expanded'), 'false');
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'thread-B');
-  for (const name of ['Pin chat','Unpin chat']) {
-    await options.click();
-    await action(name);
-  }
+  await options.click();
+  await action('Pin chat');
   await options.click();
   await action('Rename');
   await input.fill('New name');
   await page.locator('#renameDialog [value=save]').tap();
   await page.locator('[data-section=recents] .thread-open').filter({hasText:'New name'}).waitFor();
+  await refreshRecentWithoutOldPin();
+  await page.locator('[data-section=pinned] [data-id="old-pin"]').waitFor();
   await options.click();
   await action('Archive');
   await options.waitFor({state:'detached'});
+  await refreshRecentWithoutOldPin();
+  await page.locator('[data-section=pinned] [data-id="old-pin"]').waitFor();
   await page.reload({ waitUntil: 'networkidle' });
-  await page.waitForFunction(() => globalThis.__codexWebuiDebug?.state.threads.length === 2);
+  await page.locator('[data-section=pinned] [data-id="old-pin"]').waitFor();
+  await page.waitForFunction(() => !globalThis.__codexWebuiDebug?.state.threads.some(thread => thread.id === 'thread-B'));
   assert.equal(await options.count(), 0);
+  assert.equal(await page.locator('[data-section=pinned] [data-id="thread-B"]').count(), 0);
   assert.equal(await project.locator('.project-label').textContent(), 'Example');
   assert.deepEqual(errors, []);
 } finally {

@@ -149,6 +149,11 @@ export function createWorkspaceNavigation({ t, codexIcon, titleOf, shortPath, on
     render,
     pinnedIds: () => [...pins],
     isPinned: id => pins.has(id),
+    unpin: id => {
+      if (!pins.delete(id)) return;
+      localStorage.setItem(pinsKey, JSON.stringify([...pins]));
+      onPinsChange?.();
+    },
     toggleNotifications(){notificationSort=!notificationSort;savePreferences();syncNotificationButton();if(snapshot)render(snapshot);},
     notify(threadId){if(threadId&&threadId!==snapshot?.activeId){unread.set(threadId,Date.now());if(unread.size>500)unread.delete(unread.keys().next().value);}if(snapshot)render(snapshot);},
     registerProject(cwd, explicit = false) { if (!absoluteProjectPath(cwd) || (removed.has(cwd) && !explicit) || (projects.has(cwd) && !removed.has(cwd))) return; removed.delete(cwd); projects.add(cwd); saveProjects(); if (snapshot) render(snapshot); },
