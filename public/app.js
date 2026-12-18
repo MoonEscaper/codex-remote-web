@@ -529,6 +529,7 @@ async function archiveThreadRecord(thread) {
 async function archiveProject(cwd) {
   if (!window.confirm(t('Archive all chats in this project? They can be restored from Archived chats.'))) return;
   const threads = new Map();
+  let archivedCount = 0;
   let cursor;
   const seenCursors = new Set();
   try {
@@ -539,13 +540,18 @@ async function archiveProject(cwd) {
       if (!cursor || seenCursors.has(cursor)) break;
       seenCursors.add(cursor);
     } while (true);
-    for (const thread of threads.values()) await archiveThreadRecord(thread);
+    for (const thread of threads.values()) {
+      await archiveThreadRecord(thread);
+      archivedCount++;
+    }
     renderThreads();
     toast(t('Project chats archived'));
   } catch (error) {
     console.error('Could not archive project chats', error);
     renderThreads();
-    toast(t('Could not archive project chats. Some chats may already be archived.'));
+    toast(archivedCount
+      ? t('Archived {count} chats before an error. Retry to archive the remaining chats.', { count: archivedCount })
+      : t('Could not archive project chats'));
   }
 }
 async function deleteThread(thread){

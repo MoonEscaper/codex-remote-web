@@ -53,7 +53,7 @@ try {
   await page.evaluate(() => { window.confirm = () => true; });
   await project.locator('.project-group-options').click();
   await action('Archive project chats');
-  await page.locator('#toast').getByText('Could not archive project chats. Some chats may already be archived.').waitFor();
+  await page.locator('#toast').getByText('Archived 1 chats before an error. Retry to archive the remaining chats.').waitFor();
   await page.waitForFunction(() => !globalThis.__codexWebuiDebug.state.threads.some(thread => thread.id === 'older-project-chat'));
   await project.locator('.project-group-options').click();
   await action('Archive project chats');
